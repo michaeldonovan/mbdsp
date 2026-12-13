@@ -10,6 +10,8 @@ target_include_directories(mbdsp INTERFACE
                             $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}>
                             $<BUILD_INTERFACE:${SRC_DIR}/thirdparty>
                             $<BUILD_INTERFACE:${SRC_DIR}/thirdparty/gcem/include>
+                            $<BUILD_INTERFACE:${SRC_DIR}/thirdparty/etl/include>
+                            $<BUILD_INTERFACE:${SRC_DIR}/thirdparty/reflect-cpp/include>
                             $<BUILD_INTERFACE:${SRC_DIR}/thirdparty/hiir-1.4.0>
                             $<INSTALL_INTERFACE:include>
                         )

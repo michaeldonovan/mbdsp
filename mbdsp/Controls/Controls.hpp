@@ -7,6 +7,7 @@
 #include "../Concepts.hpp"
 #include "../Utils.hpp"
 #include "../functional.hpp"
+#include "MakeInvocable.hpp"
 
 namespace mbdsp
 {

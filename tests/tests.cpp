@@ -10,6 +10,7 @@
 #include "mbdsp/Oversampler.hpp"
 #include "mbdsp/TapTempo.hpp"
 #include "mbdsp/Utils.hpp"
+#include "mbdsp/daisy/Serialization.hpp"
 
 using namespace mbdsp;
 using namespace Catch::Matchers;
@@ -216,4 +217,38 @@ TEST_CASE("PitchControlFine", "[controls]")
     v_oct = 2 / v_max;
     fine = 12 / fine_semis;
     REQUIRE_THAT(ctrl(), WithinRel(3520.f, .01f));
+}
+
+struct TestParams
+{
+    float a;
+    std::uint8_t b;  // followed by padding
+    float c;
+};
+
+TEST_CASE("Serialization round trip through flash", "[serialization]")
+{
+    const TestParams in{1.5f, 7, -2.f};
+    const auto saved = mbdaisy::Serialize(3, in);
+
+    // FlashSave writes only size() bytes; the rest of the erased flash reads 0xFF
+    mbdaisy::FlashData<TestParams> flash;
+    std::memset(&flash, 0xFF, sizeof(flash));
+    std::memcpy(&flash, &saved, saved.size());
+
+    const auto out = mbdaisy::Deserialize<TestParams>(3, flash);
+    REQUIRE(out);
+    REQUIRE(out->a == in.a);
+    REQUIRE(out->b == in.b);
+    REQUIRE(out->c == in.c);
+
+    REQUIRE_FALSE(mbdaisy::Deserialize<TestParams>(4, flash));
+
+    auto bad = flash;
+    bad.body[0] ^= 1;
+    REQUIRE_FALSE(mbdaisy::Deserialize<TestParams>(3, bad));
+
+    bad = flash;
+    bad.body_size = 0xFFFFFFFF;
+    REQUIRE_FALSE(mbdaisy::Deserialize<TestParams>(3, bad));
 }
