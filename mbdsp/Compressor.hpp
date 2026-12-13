@@ -103,7 +103,9 @@ public:
     {
         if(topology_ == Topology::FEEDFORWARD) { env_follower_.Process(sample); }
 
-        const auto env = amp_to_db<sample_type>(env_follower_.Value());
+        // Floor at -120 dB: amp_to_db(0) is -inf, which -ffast-math does not allow
+        const auto env =
+            amp_to_db<sample_type>(std::max(env_follower_.Value(), static_cast<sample_type>(1e-6)));
 
         gain_reduction_ = 0;
 

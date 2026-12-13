@@ -1,9 +1,11 @@
+#include <cfenv>
 #include <cmath>
 #include <limits>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
+#include "mbdsp/Compressor.hpp"
 #include "mbdsp/Controls/Controls.hpp"
 #include "mbdsp/DelayLine.hpp"
 #include "mbdsp/EnvelopeFollower.hpp"
@@ -172,6 +174,33 @@ TEST_CASE("Control dirty signal ignores small changes", "[controls]")
     REQUIRE(dirty == 2);
 }
 
+struct TestKnob
+{
+    float v;
+    float Value() const { return v; }
+};
+
+TEST_CASE("Control Offset, Add, Clamp and Logarithmic chain", "[controls]")
+{
+    TestKnob knob{0}, cv{0};
+    Control<float> ctrl;
+    ctrl.Init(&knob).Offset(-.1f).Add(&cv).Clamp(0, 1).Remap<Remap::Logarithmic<float, 1.5f, 12.f>>();
+
+    // knob - .1 + cv = .5: geometric middle of [1.5, 12]
+    knob.v = .4f;
+    cv.v = .2f;
+    REQUIRE_THAT(ctrl(), WithinRel(std::sqrt(1.5f * 12.f), 1e-4f));
+
+    // .25 of the way in log scale
+    cv.v = -.05f;
+    REQUIRE_THAT(ctrl(), WithinRel(1.5f * std::pow(8.f, .25f), 1e-4f));
+
+    // clamped to 1
+    knob.v = .9f;
+    cv.v = .5f;
+    REQUIRE_THAT(ctrl(), WithinRel(12.f, 1e-4f));
+}
+
 TEST_CASE("PitchControl", "[controls]")
 {
     float v_oct;
@@ -273,4 +302,50 @@ TEST_CASE("Serialization round trip through flash", "[serialization]")
     bad = flash;
     bad.body_size = 0xFFFFFFFF;
     REQUIRE_FALSE(mbdaisy::Deserialize<TestParams>(3, bad));
+}
+
+// Feeds a constant level to a new compressor until the envelope settles.
+// Returns the gain reduction in dB.
+static float SettledGainReductionDb(float level_db)
+{
+    Compressor<float> comp;
+    comp.Init(EnvFollower<float>::PEAK, .01f, 100, 0, 4, 6, 48000, false);
+    comp.SetThreshold(-20);
+    const auto amp = std::pow(10.f, level_db / 20.f);
+    for(int i = 0; i < 2000; ++i) { comp.Process(amp); }
+    return comp.GetGainReductionDb();
+}
+
+TEST_CASE("Compressor static curve", "[compressor]")
+{
+    // threshold -20 dB, ratio 4, knee 6 dB (-23 dB to -17 dB)
+    constexpr float slope = 1 - 1 / 4.f;
+
+    REQUIRE(SettledGainReductionDb(-30) == 0);
+
+    // inside the knee: -slope * (env - lower)^2 / (2 * knee)
+    REQUIRE_THAT(SettledGainReductionDb(-20), WithinAbs(-slope * 9 / 12, 1e-3));
+
+    // above the knee: slope * (threshold - env)
+    REQUIRE_THAT(SettledGainReductionDb(-10), WithinAbs(slope * -10, 1e-3));
+
+    // continuous at the upper knee edge
+    const auto inside = SettledGainReductionDb(-17.001f);
+    const auto outside = SettledGainReductionDb(-16.999f);
+    REQUIRE_THAT(inside, WithinAbs(-slope * 3, 1e-2));
+    REQUIRE_THAT(inside, WithinAbs(outside, 1e-2));
+}
+
+TEST_CASE("Compressor passes silence", "[compressor]")
+{
+    Compressor<float> comp;
+    comp.Init(EnvFollower<float>::PEAK, .01f, 100, 0, 4, 6, 48000, false);
+    comp.SetThreshold(-20);
+
+    // log10(0) raises FE_DIVBYZERO and gives -inf, which -ffast-math builds do not allow
+    std::feclearexcept(FE_ALL_EXCEPT);
+    for(int i = 0; i < 100; ++i) { REQUIRE(comp.Process(0) == 0); }
+    REQUIRE_FALSE(std::fetestexcept(FE_DIVBYZERO));
+    REQUIRE(comp.Env() == 0);
+    REQUIRE(comp.GetGainReductionDb() == 0);
 }
