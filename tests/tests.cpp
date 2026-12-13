@@ -150,6 +150,28 @@ TEST_CASE("RemapExp", "[controls]")
     for(val = 0; val < 1; val += .1f) { REQUIRE_THAT(ctrl(), WithinRel(val * val * 100, .01f)); }
 }
 
+TEST_CASE("Control dirty signal ignores small changes", "[controls]")
+{
+    auto val = .5f;
+    int dirty = 0;
+    auto ctrl = Control<float>{}.Init([&val] { return val; }).SetDirtySignal([&dirty] { ++dirty; });
+
+    REQUIRE(ctrl() == .5f);
+    REQUIRE(dirty == 1);
+
+    // ADC-sized jitter: the value follows, the signal does not fire
+    for(auto jitter : {.5004f, .4997f, .5002f})
+    {
+        val = jitter;
+        REQUIRE(ctrl() == jitter);
+    }
+    REQUIRE(dirty == 1);
+
+    val = .51f;
+    REQUIRE(ctrl() == .51f);
+    REQUIRE(dirty == 2);
+}
+
 TEST_CASE("PitchControl", "[controls]")
 {
     float v_oct;

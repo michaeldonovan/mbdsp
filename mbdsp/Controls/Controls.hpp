@@ -175,13 +175,24 @@ struct Control
         return *this;
     }
 
+    // The dirty signal fires only when the value moves more than this fraction (of the value,
+    // or of 1 for values below 1) away from the value at the last signal.
+    Control<V>& SetDirtyTolerance(V tolerance)
+    {
+        dirty_tolerance_ = tolerance;
+        return *this;
+    }
+
     V operator()()
     {
-        auto newVal = std::accumulate(functors_.begin(), functors_.end(), input_(),
-                                      [](V val, auto&& func) { return func(val); });
-        if(newVal != value_)
+        value_ = std::accumulate(functors_.begin(), functors_.end(), input_(),
+                                 [](V val, auto&& func) { return func(val); });
+
+        // ADC noise changes the value a little on every read. Signal only larger changes.
+        const auto limit = dirty_tolerance_ * std::max<V>(std::abs(signaled_value_), V{1});
+        if(std::abs(value_ - signaled_value_) > limit)
         {
-            value_ = newVal;
+            signaled_value_ = value_;
             dirty_signal_();
         }
 
@@ -189,7 +200,10 @@ struct Control
     }
 
 protected:
-    V value_;
+    V value_{};
+    V signaled_value_{};
+    // shortcut: fixed default, tune it with SetDirtyTolerance after measuring ADC noise
+    V dirty_tolerance_ = static_cast<V>(1e-3);
     function<V()> input_;
     function<void()> dirty_signal_ = [] {
     };
