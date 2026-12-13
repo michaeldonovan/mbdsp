@@ -1,7 +1,10 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <concepts>
 #include <numeric>
+#include <vector>
 #include <gcem.hpp>
 
 #include "../Concepts.hpp"
@@ -33,7 +36,9 @@ struct Exponential
 
     static constexpr value_type operator()(value_type val)
     {
-        return Linear<value_type, min_v, max_v>{}(gcem::pow(val, exponent));
+        // std:: maths at run time: gcem is about 7-70x slower on the Cortex-M7
+        if constexpr(exponent == V{2}) { return Linear<value_type, min_v, max_v>{}(val * val); }
+        else { return Linear<value_type, min_v, max_v>{}(std::pow(val, exponent)); }
     }
 };
 
@@ -46,7 +51,7 @@ struct Logarithmic
     {
         constexpr V logmin = gcem::log(gcem::max(min_v, V{0.0000001}));
         constexpr V logmax = gcem::log(max_v);
-        auto v = gcem::exp(Linear<V, logmin, logmax>{}(val));
+        auto v = std::exp(Linear<V, logmin, logmax>{}(val));
         return clamp<V>(v, min_v, max_v);
     }
 };
@@ -98,13 +103,13 @@ struct Control
 
     Control<V>& Exp(V base)
     {
-        functors_.push_back([base](V val) { return gcem::pow(base, val); });
+        functors_.push_back([k = std::log(base)](V val) { return std::exp(k * val); });
         return *this;
     }
 
     Control<V>& Pow(V power)
     {
-        functors_.push_back([power](V val) { return gcem::pow(val, power); });
+        functors_.push_back([power](V val) { return std::pow(val, power); });
         return *this;
     }
 
