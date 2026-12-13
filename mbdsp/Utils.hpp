@@ -1,12 +1,15 @@
 #ifndef DSPUTILS_HPP
 #define DSPUTILS_HPP
 
+#include <algorithm>
 #include <bit>
 #include <cmath>
 #include <concepts>
 #include <cstdint>
 #include <fenv.h>
+#include <optional>
 #include <gcem.hpp>
+#include "Concepts.hpp"
 
 namespace mbdsp
 {

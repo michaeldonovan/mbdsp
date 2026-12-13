@@ -14,6 +14,11 @@ target_include_directories(mbdsp INTERFACE
                             $<BUILD_INTERFACE:${SRC_DIR}/thirdparty/reflect-cpp/include>
                             $<BUILD_INTERFACE:${SRC_DIR}/thirdparty/hiir-1.4.0>
                             $<INSTALL_INTERFACE:include>
+                            $<INSTALL_INTERFACE:include/mbdsp/thirdparty>
+                            $<INSTALL_INTERFACE:include/mbdsp/thirdparty/gcem/include>
+                            $<INSTALL_INTERFACE:include/mbdsp/thirdparty/etl/include>
+                            $<INSTALL_INTERFACE:include/mbdsp/thirdparty/reflect-cpp/include>
+                            $<INSTALL_INTERFACE:include/mbdsp/thirdparty/hiir-1.4.0>
                         )
 
 target_compile_features(mbdsp INTERFACE cxx_std_20)
