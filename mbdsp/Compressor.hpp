@@ -106,11 +106,6 @@ public:
         const auto env = amp_to_db<sample_type>(env_follower_.Value());
 
         gain_reduction_ = 0;
-        // if(env > threshold_)
-        // {
-        //     auto offset = threshold_ - -65.f;
-        //     gain_reduction_ = polynomial(COEFFS, env - offset) + offset;
-        // }
 
         if(knee_ > 0.f && env > knee_lower_bound_ && env < knee_upper_bound_)
         {

@@ -1,8 +1,10 @@
 #ifndef DSPUTILS_HPP
 #define DSPUTILS_HPP
 
+#include <bit>
 #include <cmath>
 #include <concepts>
+#include <cstdint>
 #include <fenv.h>
 #include <gcem.hpp>
 
@@ -39,7 +41,7 @@ private:
 template <typename T>
 constexpr T samples_to_ms(T samples, T sample_rate)
 {
-    return samples / (sample_rate * static_cast<T>(MS_PER_SEC));
+    return samples * static_cast<T>(MS_PER_SEC) / sample_rate;
 }
 
 template <typename T>
@@ -72,7 +74,7 @@ constexpr V shift_semitones(V freq, V semitones)
 template <class Float_t>
 constexpr Float_t fast_pow10(Float_t x)
 {
-    return gcem::exp<Float_t>(gcem::log<Float_t>(10.f) * x);
+    return std::exp(static_cast<Float_t>(2.302585092994046) * x);
 }
 
 /**
@@ -117,20 +119,19 @@ constexpr Float_t db_to_amp(Float_t db)
 }
 
 /**
- * Fast (but rough) power approximation.
+ * Fast (but rough) power approximation. Returns about f^(2^(n-1)), for n >= 1.
+ * The error is about 11% for n = 2 and increases with n.
  *
  * Originally Stefan Stenzel, from
  * https://www.musicdsp.org/en/latest/Other/133-fast-power-and-root-estimates-for-32bit-floats.html
  */
 inline float powf_approx(float f, int n)
 {
-    auto* lp = reinterpret_cast<long*>(&f);
-    auto l = *lp;
-    l -= 0x3F800000l;
+    auto l = std::bit_cast<std::int32_t>(f);
+    l -= 0x3F800000;
     l <<= (n - 1);
-    l += 0x3F800000l;
-    *lp = l;
-    return f;
+    l += 0x3F800000;
+    return std::bit_cast<float>(l);
 }
 
 /**
@@ -241,7 +242,7 @@ inline constexpr float fastexp(float x)
  * By uh.etle.fni@yfoocs from
  * https://www.musicdsp.org/en/latest/Other/222-fast-exp-approximations.html
  */
-inline constexpr float fastpow2(float x) { return fastexp(x * gcem::log(2)); }
+inline constexpr float fastpow2(float x) { return fastexp(x * 0.6931472f); }
 
 template <class Numeric_t>
 inline constexpr Numeric_t clamp(Numeric_t in, Numeric_t min, Numeric_t max)

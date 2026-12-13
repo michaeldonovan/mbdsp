@@ -8,7 +8,7 @@
 #include "CHOWTape/HysteresisProcessing.h"
 
 #include "AudioProcessor.hpp"
-#include "EnvelopeFollower.hpp"
+#include "Compressor.hpp"
 #include "Oversampler.hpp"
 #include "Utils.hpp"
 
@@ -33,7 +33,7 @@ public:
         hyst_.setSampleRate(os_rate_);
         hyst_.cook(.5, .5, .5, false);
         hyst_.reset();
-        comp_.Init(3, 150, 0, 1.1, 3, os_rate_);
+        comp_.Init(EnvFollower<sample_type>::PEAK, 3, 150, 0, 1.1, 6, os_rate_);
         comp_.SetMode(Compressor<sample_type>::CompMode::COMP);
         comp_.SetThreshold(-45);
         lp_.Init(sample_rate);

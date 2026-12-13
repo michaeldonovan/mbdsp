@@ -1,10 +1,19 @@
 #pragma once
 
+#ifdef MBDSP_USE_INPLACE_FUNCTION
+#define SG14_INPLACE_FUNCTION_THROW(x) (void) 0
+#include <cstddef>
+#include <SG14/inplace_function.h>
+#ifndef MBDSP_ALIGNMENT
+#define MBDSP_ALIGNMENT alignof(std::max_align_t)
+#endif
+#else
+#include <functional>
+#endif
+
 namespace mbdsp
 {
 #ifdef MBDSP_USE_INPLACE_FUNCTION
-#define SG14_INPLACE_FUNCTION_THROW(x) (void) 0
-#include <SG14/inplace_function.h>
 
 #ifdef MBDSP_INPLACE_FUNCTION_SIZE
 template <typename signature>
@@ -15,7 +24,6 @@ using function = stdext::inplace_function<signature>;
 #endif
 
 #else
-#include <functional>
 template <typename signature>
 using function = std::function<signature>;
 #endif

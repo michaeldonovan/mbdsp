@@ -7,7 +7,6 @@
 #include "../Concepts.hpp"
 #include "../Utils.hpp"
 #include "../functional.hpp"
-#include "MakeInvocable.hpp"
 
 namespace mbdsp
 {
@@ -217,13 +216,13 @@ struct PitchControl
         return ctrl;
     }
 
-    template <concepts::invocable<V> input, V coarse_min, V coarse_max, V fine_semitones = 12.f,
-              V max_voltage = 5.f>
+    template <V coarse_min, V coarse_max, V fine_semitones = 12.f, V max_voltage = 5.f>
     static PitchControl<V> Build(concepts::invocable<V> auto&& v_oct,
                                  concepts::invocable<V> auto&& coarse,
                                  concepts::invocable<V> auto&& fine)
     {
-        auto ctrl = Build<input, coarse_min, coarse_max, max_voltage>(v_oct, coarse);
+        auto ctrl = Build<coarse_min, coarse_max, max_voltage>(
+            std::forward<decltype(v_oct)>(v_oct), std::forward<decltype(coarse)>(coarse));
         ctrl.fine_.Init(std::forward<decltype(fine)>(fine));
         ctrl.fine_.Exp(semitone_coeff(fine_semitones));
 
@@ -232,9 +231,10 @@ struct PitchControl
 
     PitchControl<V>& SetDirtySignal(auto&& fn)
     {
-        v_oct_.SetDirtySignal(std::cref(fn));
-        coarse_.SetDirtySignal(std::cref(fn));
-        fine_.SetDirtySignal(std::cref(fn));
+        // copies: a temporary fn ends with the caller's statement
+        v_oct_.SetDirtySignal(fn);
+        coarse_.SetDirtySignal(fn);
+        fine_.SetDirtySignal(fn);
         return *this;
     }
 

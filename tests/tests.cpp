@@ -6,6 +6,7 @@
 
 #include "mbdsp/Controls/Controls.hpp"
 #include "mbdsp/DelayLine.hpp"
+#include "mbdsp/EnvelopeFollower.hpp"
 #include "mbdsp/Oversampler.hpp"
 #include "mbdsp/TapTempo.hpp"
 #include "mbdsp/Utils.hpp"
@@ -28,19 +29,19 @@ TEST_CASE("fast_pow10", "[utils]")
 
 TEST_CASE("log2_approx", "[utils]")
 {
-    for(float f = 0; f < 10; f += .1)
+    for(float f = .1f; f < 10; f += .1)
     {
-        REQUIRE_THAT(log2_approx(f), WithinRel(std::log2f(f), .01));
+        REQUIRE_THAT(log2_approx(f), WithinAbs(std::log2f(f), .01f));
     }
 }
 
 TEST_CASE("powf_approx", "[utils]")
 {
-    for(float f = 0; f < 10; f += .01)
+    for(float f = .01f; f < 10; f += .01)
     {
-        for(int n = 0; n < 10; n += 1)
+        for(int n = 1; n <= 3; n += 1)
         {
-            REQUIRE_THAT(powf_approx(f, n), WithinRel(std::pow(f, n), .05));
+            REQUIRE_THAT(powf_approx(f, n), WithinRel(std::pow(f, 1 << (n - 1)), .25));
         }
     }
 }
@@ -49,7 +50,7 @@ TEST_CASE("db_to_amp", "[utils]")
 {
     for(float db = -48; db < 48; db += .5)
     {
-        REQUIRE_THAT(db_to_amp(db), WithinRel(std::pow(10.f, db / 20.f), .01));
+        REQUIRE_THAT(db_to_amp(db), WithinRel(std::pow(10.f, db / 20.f), .01f));
     }
 }
 
@@ -58,8 +59,17 @@ TEST_CASE("amp_to_db", "[utils]")
     // we lose accuracy near zero
     for(float amp = .015; amp < 10; amp += .1)
     {
-        REQUIRE_THAT(amp_to_db(amp), WithinRel(std::log10(amp) * 20.f, .05));
+        REQUIRE_THAT(amp_to_db(amp), WithinRel(std::log10(amp) * 20.f, .05f));
     }
+}
+
+TEST_CASE("EnvFollower uses the sample rate from Init", "[envelope]")
+{
+    EnvFollower<float> env;
+    env.Init(EnvFollower<float>::PEAK, 10, 100, 5, 48000);
+    // a 10 ms attack at 48 kHz moves only a little in one sample
+    REQUIRE(env.Process(1.f) < .01f);
+    REQUIRE_THAT(env.GetHold(), WithinRel(5.f, .001f));
 }
 
 TEST_CASE("TapTempo returns correct beat length", "[taptempo]")
@@ -135,7 +145,7 @@ TEST_CASE("RemapExp", "[controls]")
         return val;
     };
 
-    auto ctrl = Control<float>(input).Remap<Remap::Exponential<float, 0.f, 100.f, 2.f>>();
+    auto ctrl = Control<float>{}.Init(input).Remap<Remap::Exponential<float, 0.f, 100.f, 2.f>>();
     for(val = 0; val < 1; val += .1f) { REQUIRE_THAT(ctrl(), WithinRel(val * val * 100, .01f)); }
 }
 
@@ -152,7 +162,7 @@ TEST_CASE("PitchControl", "[controls]")
     constexpr float f_base = 440.f;
     constexpr float v_max = 10.f;
 
-    auto ctrl = PitchControl<float, f_base, f_base>(v_oct_fn, coarse);
+    auto ctrl = PitchControl<float>::Build<f_base, f_base, v_max>(v_oct_fn, coarse);
 
     // a4
     v_oct = 0 / v_max;
@@ -190,7 +200,7 @@ TEST_CASE("PitchControlFine", "[controls]")
     constexpr float v_max = 10.f;
     constexpr float fine_semis = 12.f;
 
-    auto ctrl = PitchControl<float, f_base, f_base, fine_semis, v_max>(v_oct_fn, coarse, fine_fn);
+    auto ctrl = PitchControl<float>::Build<f_base, f_base, fine_semis, v_max>(v_oct_fn, coarse, fine_fn);
 
     // Bb4x
     v_oct = 0 / v_max;
@@ -199,7 +209,7 @@ TEST_CASE("PitchControlFine", "[controls]")
 
     // c6
     v_oct = 1 / v_max;
-    fine = 2 / fine_semis;
+    fine = 3 / fine_semis;
     REQUIRE_THAT(ctrl(), WithinRel(1046.502f, .01f));
 
     // a7
